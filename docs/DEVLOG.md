@@ -99,6 +99,14 @@ scripts/  hlq_keys.py（私钥配置） mainnet_test.py（主网测试） treasu
 - **辅助策略回测**（默认风控）：`trend_ema` NVDA 1h +5.4%（46 笔，夏普 2.3）但 TSLA 1h −2.9%、
   1m/5m 全部为负；`cross_dex_arb` xyz/io NVDA 7 笔 −0.54%，且全部发生在休市时段。均未做显著性校准。
 
+### 6.1 补充（同日）
+
+- 新增 `make positions`（`scripts/positions.py`）：无需启动引擎，实盘只读查询交易所、模拟盘读本地状态；
+  显示每个持仓的开仓价/现价/名义/浮动盈亏/保证金收益率/杠杆/强平价/止损/止盈/持仓时长/策略，
+  以及账户权益、敞口倍数、今日/近 7 天/累计已实现、手续费、资金费；`--watch N` 实时刷新。
+- 隐私修复：`config/accounts.yaml` 含用户真实钱包地址，改为本地文件（.gitignore），仓库改放模板
+  `config/accounts.example.yaml`，`make setup` 自动复制。
+
 ### 7. 待办
 
 - [ ] 用户执行 `make key` → `make verify` → `make abstraction` → `make mainnet-test` 完成主网实测

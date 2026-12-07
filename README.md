@@ -88,6 +88,7 @@ make pnl                   # 盈亏报告
 | `make mainnet-test ACCOUNT=名` | 主网最小金额全链路实盘测试 |
 | `make collect-loop` | 常驻采集 K 线，突破官方 5000 根限制 |
 | `make kill` / `make unkill` / `make close-all` | 紧急停止开仓 / 解除 / 全部平仓 |
+| `make positions ACCOUNT=名` | 具体持仓、浮动盈亏、今日/近7天/累计盈亏（`ARGS='--watch 10'` 实时刷新） |
 | `make test` | 单元测试（78 个） |
 
 `Ctrl+C` 优雅退出：**不平仓**（交易所侧有原生止损/止盈保护），保存状态并释放锁。
@@ -113,6 +114,7 @@ make key ACCOUNT=live-main
 | 子账户 | 另加 `vault_address: <子账户地址>` |
 | 另一个钱包 / 测试网 | 新增账户条目，`network: testnet` |
 
+- `config/accounts.yaml` 是**本地文件，不提交 git**（含你的钱包地址）；仓库里是模板 `config/accounts.example.yaml`，`make setup` 会自动复制。
 - 优先级：`defaults` < `profile`（profiles.yaml）< 账户自身 `risk`。
 - 运行中修改 YAML 或调用控制 API 即热加载；写错时保留旧配置。
 - 同一 API 钱包签多个子账户会共享 nonce，建议每个子账户用独立 API 钱包。

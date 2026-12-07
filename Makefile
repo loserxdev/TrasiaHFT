@@ -5,7 +5,7 @@ ARGS    ?=
 
 .DEFAULT_GOAL := help
 .PHONY: help setup key keys verify key-remove balances fund mainnet-test abstraction universe collect collect-loop backtest \
-        calibrate run status pnl pnl-sync kill unkill close-all test clean-state
+        calibrate run status positions pnl pnl-sync kill unkill close-all test clean-state
 
 help: ## 显示帮助
 	@echo "用法: make <命令> [ACCOUNT=账户名] [ARGS='额外参数']"
@@ -16,6 +16,7 @@ setup: ## 创建虚拟环境并安装依赖
 	@$(PY) -m pip install -q -U pip
 	@$(PY) -m pip install -q -r requirements.txt
 	@test -f .env || (cp .env.example .env && chmod 600 .env && echo "已创建 .env（权限 600）")
+	@test -f config/accounts.yaml || (cp config/accounts.example.yaml config/accounts.yaml && echo "已创建 config/accounts.yaml（本地文件，不会提交）")
 	@mkdir -p state logs
 	@echo "✓ 环境就绪"
 
@@ -63,6 +64,9 @@ run: ## 启动全自动交易引擎（实时监听 + 控制 API）
 
 status: ## 查看引擎/账户/持仓状态
 	@$(PY) main.py status $(ARGS)
+
+positions: ## 具体持仓+浮动盈亏+今日/累计盈亏 例: make positions ACCOUNT=live-main ARGS='--watch 10'
+	@$(PY) scripts/positions.py $(if $(ACCOUNT),--account $(ACCOUNT)) $(ARGS)
 
 pnl: ## 历史盈亏报告 例: make pnl ACCOUNT=paper-neutral ARGS='--days 30'
 	@$(PY) main.py pnl $(if $(ACCOUNT),--account $(ACCOUNT)) $(ARGS)
