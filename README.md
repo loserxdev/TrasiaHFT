@@ -335,6 +335,8 @@ KillSignal=SIGTERM
 
 ## 15. 项目结构
 
+开发日志见 [docs/DEVLOG.md](docs/DEVLOG.md)。
+
 ```
 config/   settings.yaml  accounts.yaml  strategies.yaml  profiles.yaml  calibrated/
 hlq/      config.py market.py universe.py sessions.py timeutil.py structure.py fees.py
