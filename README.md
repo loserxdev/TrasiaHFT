@@ -3,7 +3,23 @@
 **Hyperliquid HIP-3 美股永续 · 多账户程序化交易 / 回测 / 风控系统**
 **Multi-account algorithmic trading, backtesting & risk system for Hyperliquid HIP-3 US-equity perpetuals**
 
+🌏 **官网 / Website: [https://trasia.xyz](https://trasia.xyz)**
+
 [中文](#中文) · [English](#english)
+
+> **关于 Trasia.xyz** —— *Trade Asia.*
+> [Trasia.xyz](https://trasia.xyz) 是面向亚洲用户的 Hyperliquid 交易终端：钱包登录后通过 API 钱包授权即可交易
+> Hyperliquid 主永续合约与 HIP-3 永续（含美股等 growth mode 市场），支持 TWAP、分批挂单（Scale）、追踪止损、
+> 跨市场触发单、网格交易账户等进阶订单，提供中文 / English / 日本語 界面与多种亚洲法币计价显示。
+> 本仓库 TrasiaHFT 是配套的开源程序化交易与回测工具，专注 HIP-3 美股永续的多账户自动化策略。
+>
+> **About Trasia.xyz** —— *Trade Asia.*
+> [Trasia.xyz](https://trasia.xyz) is a Hyperliquid trading terminal built for Asian traders. Connect a wallet,
+> authorize an API wallet, and trade Hyperliquid core perps and HIP-3 perps (including growth-mode markets such as
+> US equities) with advanced orders — TWAP, Scale, trailing stops, cross-market triggers and grid trading accounts —
+> in Chinese, English or Japanese, with multiple Asian fiat display currencies.
+> TrasiaHFT (this repo) is its companion open-source toolkit for multi-account algorithmic trading and
+> backtesting of HIP-3 US-equity perpetuals.
 
 > ⚠️ 本项目仅供研究与学习，不构成投资建议。杠杆交易可能损失全部本金。默认所有账户均为**模拟盘**。
 > ⚠️ For research/education only. Not financial advice. Leveraged trading can lose all capital. All accounts default to **paper trading**.
