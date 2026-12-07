@@ -1,0 +1,71 @@
+# 风险档位：保守 / 中性 / 激进
+# 三档使用同一套经数据校准的信号参数，只在"资金风险"上不同。
+# 止损宽度不再用拍定的 ATR 倍数，而是取历史信号最大不利波动（MAE）分布的分位数（按品种、周期分别校准）：
+#   stop_mae_pct 越高 → 止损越宽 → 被噪音扫损越少，但单笔亏损距离越大（仓位相应变小，风险预算不变）
+# 止盈取历史最大有利波动（MFE）分布的分位数，并经手续费调整保证扣费后净盈亏比 >= min_rr_net。
+
+conservative:
+  label: 保守
+  risk:
+    risk_per_trade_pct: 0.3
+    max_leverage: 3
+    max_positions: 5
+    max_notional_per_symbol_usd: 5000
+    max_gross_exposure_x: 2
+    daily_loss_limit_pct: 2
+    close_all_on_daily_limit: false
+  stops:
+    stop_mae_pct: 90       # 止损放在历史盈利交易 MAE 的 90 分位之外（宽止损）
+    tp_mfe_pct: 50         # 止盈取 MFE 中位数
+    trail_after_r: 1.5     # 浮盈达到 1.5R（净）后启动移动止损
+  fee_aware:
+    min_edge_x: 4.0        # 止盈空间至少为往返成本的 4 倍
+    min_rr_net: 1.5
+  session_size_x: {regular: 1.0, pre: 0.5, post: 0.5, overnight: 0.3}
+  calibration:
+    min_oos_trades: 30     # 样本外至少 30 笔交易
+    max_p_value: 0.05      # 相对随机入场的显著性
+
+neutral:
+  label: 中性
+  risk:
+    risk_per_trade_pct: 0.75
+    max_leverage: 5
+    max_positions: 8
+    max_notional_per_symbol_usd: 15000
+    max_gross_exposure_x: 4
+    daily_loss_limit_pct: 4
+    close_all_on_daily_limit: false
+  stops:
+    stop_mae_pct: 85
+    tp_mfe_pct: 60
+    trail_after_r: 1.0
+  fee_aware:
+    min_edge_x: 3.0
+    min_rr_net: 1.2
+  session_size_x: {regular: 1.0, pre: 0.75, post: 0.75, overnight: 0.5}
+  calibration:
+    min_oos_trades: 30
+    max_p_value: 0.10
+
+aggressive:
+  label: 激进
+  risk:
+    risk_per_trade_pct: 1.5
+    max_leverage: 20       # 仍受品种交易所上限约束（NVDA 10x，TSLA 20x）
+    max_positions: 10
+    max_notional_per_symbol_usd: 30000
+    max_gross_exposure_x: 8
+    daily_loss_limit_pct: 8
+    close_all_on_daily_limit: true
+  stops:
+    stop_mae_pct: 80
+    tp_mfe_pct: 70
+    trail_after_r: 1.0
+  fee_aware:
+    min_edge_x: 2.5
+    min_rr_net: 1.0
+  session_size_x: {regular: 1.0, pre: 0.75, post: 0.75, overnight: 0.5}
+  calibration:
+    min_oos_trades: 20
+    max_p_value: 0.10

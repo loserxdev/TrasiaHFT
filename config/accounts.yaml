@@ -1,0 +1,80 @@
+# 多账户 / 多钱包配置 —— 运行中可直接改文件，或通过控制 API 增删改（热加载）
+#
+# account_address : 资金所在的主钱包地址（查询仓位/权益用）
+# secret_env      : API 钱包私钥所在的环境变量名（推荐）
+# secret_file     : 或者私钥文件路径（文件里只放一行 0x...）
+# vault_address   : 子账户或 Vault 地址（由主账户/其 API 钱包签名代为交易）
+# dry_run         : true = 模拟盘（用实时行情撮合，不发真实订单）
+# strategies      : 引用 strategies.yaml 中的策略名
+# profile         : 风险档位 conservative | neutral | aggressive（见 profiles.yaml）
+# risk            : 在档位基础上再覆盖个别风控参数（优先级：defaults < profile < risk）
+
+defaults:
+  risk:
+    capital_usd: null          # null = 使用账户实际权益；模拟盘用 paper_capital_usd
+    paper_capital_usd: 10000
+    risk_per_trade_pct: 0.5    # 每笔最大亏损占权益 %
+    max_leverage: 5
+    max_positions: 6
+    max_notional_per_symbol_usd: 3000
+    max_gross_exposure_x: 3    # 总名义敞口 / 权益 上限
+    daily_loss_limit_pct: 3    # 当日亏损超过即停止开新仓
+    close_all_on_daily_limit: false
+
+accounts:
+  # 三档风险模拟盘：信号参数相同（来自数据校准），只有资金风险不同
+  - name: paper-conservative
+    enabled: true
+    network: mainnet
+    dry_run: true
+    profile: conservative
+    account_address: "0x0000000000000000000000000000000000000000"
+    secret_env: HL_KEY_MAIN
+    strategies: [trend_structure, cross_dex_arb]
+
+  - name: paper-neutral
+    enabled: true
+    network: mainnet
+    dry_run: true
+    profile: neutral
+    account_address: "0x0000000000000000000000000000000000000000"
+    secret_env: HL_KEY_MAIN
+    strategies: [trend_structure, cross_dex_arb]
+
+  - name: paper-aggressive
+    enabled: true
+    network: mainnet
+    dry_run: true
+    profile: aggressive
+    account_address: "0x0000000000000000000000000000000000000000"
+    secret_env: HL_KEY_MAIN
+    strategies: [trend_structure, cross_dex_arb]
+
+  # 实盘示例：主账户（填好地址和私钥环境变量后，把 enabled 改为 true、dry_run 改为 false）
+  - name: live-main
+    enabled: false
+    network: mainnet
+    dry_run: false
+    account_address: "0xYourMainWallet"
+    secret_env: HL_KEY_MAIN
+    profile: conservative
+    strategies: [trend_ema]
+
+  # 实盘示例：同一主钱包下的子账户
+  - name: live-sub1
+    enabled: false
+    network: mainnet
+    dry_run: false
+    account_address: "0xYourMainWallet"
+    vault_address: "0xYourSubAccount"
+    secret_env: HL_KEY_SUB1
+    strategies: [cross_dex_arb]
+
+  # 测试网示例：另一个钱包
+  - name: testnet-alt
+    enabled: false
+    network: testnet
+    dry_run: false
+    account_address: "0xAnotherWallet"
+    secret_file: ~/.hlq/alt.key
+    strategies: [mean_revert]

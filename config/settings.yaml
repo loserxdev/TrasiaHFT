@@ -1,0 +1,88 @@
+# 全局设置 —— 运行中修改会被热加载（engine 每轮检查文件 mtime）
+
+# 显示时区：日志 / 账本 / 报告 / 控制 API 的时间都按此时区显示（美股时段判定仍按纽约时间，自动处理夏令时）
+display_timezone: Asia/Singapore
+
+# 校准门槛：live_only = 实盘账户只运行通过样本外显著性检验的策略，模拟盘照常运行（前向测试积累样本外证据）
+#           all = 模拟盘也受限；off = 不检查
+calibration_gate: live_only
+
+# 网络/API 端点：账户里用 network 引用，也可以在账户里直接写 api_url 覆盖
+networks:
+  mainnet:
+    api_url: https://api.hyperliquid.xyz
+  testnet:
+    api_url: https://api.hyperliquid-testnet.xyz
+
+# 交易品种池：动态选出"美股成交量 TOP N"
+universe:
+  network: mainnet           # 用哪个网络的行情来选品种
+  top_n: 10
+  categories: [stocks]       # 来自 info.perpCategories
+  dexs: [xyz, io, km, flx]   # 参与扫描的 HIP-3 DEX
+  allowed_collateral: [0]    # 0 = USDC；km/flx 使用 USDH(360)，默认不交易
+  dedupe_by_ticker: true     # 同一 ticker 在多个 DEX 时只保留成交量最大的
+  min_day_ntl_vlm: 5000000   # 24h 成交额下限 (USD)
+  # 非美股 / Pre-IPO 排除名单（perpCategories 把韩股、港股、Pre-IPO 也归为 stocks）
+  exclude: [SKHX, SKHY, SMSN, KIOXIA, CXMT, XIAOMI, TENCENT, MINIMAX, UNITREE, ZHIPU,
+            HYUNDAI, SOFTBANK, IBIDEN, RELIANCE, JIO, GIGADEV, CAMBRICON, YMTC, SHEIN,
+            ANT, ANTH, SPCX, OAI, KORU, EWY]
+  include: []                # 主观强制加入，例如 [xyz:PLTR]
+  refresh_minutes: 30        # 行情元数据缓存时间（选品本身由下面的 schedule 驱动）
+  # 动态时间调度：按纽约时间所处时段决定 TOP N 重新评估的频率
+  schedule:
+    us_regular_minutes: 30     # 美股常规盘中 9:30-16:00 ET
+    us_extended_minutes: 60    # 盘前 4:00-9:30 / 盘后 16:00-20:00 ET
+    us_overnight_minutes: 120  # 夜盘 21:00-04:00 ET
+    closed_minutes: 240        # 每日休市 20:00-21:00 ET / 周末
+    anchors_et: ["09:00", "09:35", "12:00", "15:30"]   # 关键时点强制评估
+  # 排名指标：score = w × 24h成交额 + (1-w) × 日线成交额EMA（平滑单日异常放量）
+  ranking:
+    metric: blend              # blend | day_ntl_vlm
+    blend_weight_24h: 0.6
+    ema_days: 5
+  # 迟滞防抖：避免品种频繁进出
+  hysteresis:
+    confirm_count: 2           # 连续 2 次评估满足条件才入选/移出
+    exit_rank: 15              # 跌出前 15 名才考虑移出
+    min_hold_minutes: 240      # 入选后至少保留 4 小时
+
+# 美股交易时段（5×23 制，2026-12-06 起 Nasdaq / NYSE Arca 等实施），纽约时间
+# 周日 21:00 开盘 → 周五 20:00 收盘；周一至周四 20:00-21:00 休市 1 小时
+market_hours:
+  overnight: ["21:00", "04:00"]
+  pre: ["04:00", "09:30"]
+  regular: ["09:30", "16:00"]
+  post: ["16:00", "20:00"]
+  week_open: "SUN 21:00"
+  week_close: "FRI 20:00"
+  # 允许开新仓的时段。HIP-3 永续 7×24 可交易，但休市/周末预言机由部署方内部定价、流动性约为平日 1/13，默认不开新仓
+  allow_entries_in: [overnight, pre, regular, post]
+  # 周末持仓策略：keep = 保留（有交易所止损保护）| reduce = 周五 19:45 ET 减半 | flat = 周五 19:45 ET 全部平仓
+  weekend_policy: keep
+  weekend_cutoff_et: "19:45"
+
+# 费用/滑点假设（回测 + 模拟盘）。实盘费率可用 info.userFees 查询
+costs:
+  taker_fee_bps: 4.5
+  maker_fee_bps: 1.5
+  slippage_bps: 3
+  market_slippage: 0.01      # 市价单(IOC)保护价偏移 1%
+
+engine:
+  poll_seconds: 20
+  state_dir: state
+  log_dir: logs
+  market_refresh_seconds: 60   # metaAndAssetCtxs 刷新间隔（失败自动指数退避）
+
+# 实时行情（WebSocket allMids）
+feed:
+  ping_seconds: 30             # 心跳间隔（服务器 60 秒无消息会断开）
+  stale_seconds: 75            # 超过该秒数无任何消息视为断线并重连；不健康时降级为 REST 轮询且禁止开新仓
+  max_backoff_seconds: 60      # 重连指数退避上限
+
+control_api:
+  enabled: true
+  host: 127.0.0.1
+  port: 8787
+  token_env: HLQ_API_TOKEN

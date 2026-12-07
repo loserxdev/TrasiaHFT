@@ -1,0 +1,103 @@
+# 策略组合 —— 每个条目是一个可被账户引用的策略实例（热加载）
+#
+# ⚠️ 下面 params 里的数值只是"参数搜索的初始中心/默认搜索范围"，不是开仓依据。
+#    实盘/模拟盘使用的参数来自 `main.py calibrate` 的样本外校准结果（config/calibrated/*.yaml），
+#    未通过显著性检验的 策略×品种 组合不会被启用。
+# type: trend_ema | mean_revert | orb_breakout | cross_dex_arb
+# symbols: "universe" = 动态美股成交量 TOP N；也可写死列表 [xyz:NVDA, xyz:TSLA]
+
+trend_ema:
+  type: trend_ema
+  enabled: true
+  symbols: universe
+  interval: 15m
+  params:
+    fast: 20
+    slow: 50
+    trend: 200          # 长周期过滤：只在 trend EMA 同方向开仓
+    atr_period: 14
+    sl_atr: 2.0         # 止损 = 入场 ± 2 ATR
+    tp_atr: 4.0         # 止盈 = 入场 ± 4 ATR (RR 2:1)
+    trail_atr: 2.5      # 浮盈超过 1R 后启用 ATR 移动止损
+    max_hold_bars: 96   # 最长持仓 K 线数（24h）
+  sides: both           # both | long | short
+  leverage: 3
+
+mean_revert:
+  type: mean_revert
+  enabled: true
+  symbols: universe
+  interval: 5m
+  params:
+    bb_period: 20
+    bb_std: 2.2
+    rsi_period: 14
+    rsi_low: 25
+    rsi_high: 75
+    atr_period: 14
+    sl_atr: 1.5
+    tp: mid             # mid = 回归布林中轨止盈；或数字表示 ATR 倍数
+    max_hold_bars: 36
+  sides: both
+  leverage: 3
+  sessions: [us_regular]  # 只在美股常规交易时段（纽约 9:30-16:00）开仓
+
+orb_breakout:
+  type: orb_breakout
+  enabled: true
+  symbols: universe
+  interval: 5m
+  params:
+    range_minutes: 30   # 开盘区间：9:30-10:00 ET
+    buffer_pct: 0.05    # 突破缓冲 %
+    sl: range_mid       # range_mid | range_opposite
+    rr: 2.0             # 止盈 = 风险 × rr
+    flat_at_et: "15:50" # 收盘前平仓
+  sides: both
+  leverage: 3
+
+cross_dex_arb:
+  type: cross_dex_arb
+  enabled: true
+  symbols: universe     # 对 TOP N 的 ticker 寻找其他 DEX 的同名合约
+  interval: 1m
+  params:
+    dexs: [xyz, io]       # 只在这些 DEX 之间配对（需同为 USDC 抵押）
+    entry_bps: 25         # 价差 > 25bp 时开仓（做空贵的，做多便宜的）
+    exit_bps: 5           # 价差回落到 5bp 内平仓
+    stop_bps: 80          # 价差扩大到 80bp 止损
+    max_hold_minutes: 720
+    notional_usd: 500     # 每条腿名义金额
+    min_leg_day_vlm: 2000000
+  leverage: 2
+
+# ======================= 核心策略：趋势结构（日线多空 + 长周期高低点 + 趋势线 + 超买超卖） =======================
+# 详细规则见 hlq/strategies/trend_structure.py 顶部说明。
+# 止损 = 结构位（趋势线/波段低点/长周期低点）外侧，天然较宽；止盈不设近端固定价，结构移动止损让利润奔跑。
+trend_structure:
+  type: trend_structure
+  enabled: true
+  symbols: universe
+  interval: 4h            # 入场触发周期（日线结构由 4h 聚合，覆盖约 390 天）
+  params:
+    setups: [pullback, reversal]
+    daily_pivot_k: 3        # 日线波段点确认：左右各 3 根
+    intraday_pivot_k: 3     # 移动止损用的 4h 波段点
+    long_cycle_days: 250    # 长周期区间（≈1 年）
+    min_daily_bars: 60
+    obos_k: 6               # 超买超卖：6 根（=1 天）标准化收益
+    obos_window: 120        #   在自身过去 120 个值中的百分位
+    os_pct: 0.10            # ≤10 百分位 = 超卖
+    ob_pct: 0.90            # ≥90 百分位 = 超买
+    daily_obos_k: 5
+    daily_os_pct: 0.05      # 长周期反转需日线级别极端超卖（≤5 百分位）
+    daily_ob_pct: 0.95
+    daily_obos_lookback: 5
+    near_line_atr: 1.0      # 距趋势线/支撑 ≤ 1 个日 ATR 视为"回到趋势线"
+    stop_buffer_atr: 0.5    # 结构止损外加 0.5 日 ATR 缓冲
+    trail_buffer_atr: 0.25
+    extreme_zone: 0.15      # 长周期区间底部/顶部 15%
+    trail_after_r: 1.0      # 浮盈 ≥1R 后启动结构移动止损
+    tp_r: null              # null = 不设固定止盈，让利润奔跑
+  sides: both
+  leverage: 5

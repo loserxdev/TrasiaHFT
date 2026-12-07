@@ -1,0 +1,66 @@
+# 由 `make calibrate` 自动生成，勿手工修改（重新校准会覆盖）
+strategy: trend_structure
+type: trend_structure
+interval: 4h
+calibrated_at: '2026-12-08T07:01:10'
+coins:
+- xyz:AAPL
+- xyz:CRWV
+- xyz:DRAM
+- xyz:GOOGL
+- xyz:MSTR
+- xyz:MU
+- xyz:NVDA
+- xyz:SNDK
+- xyz:SOXL
+- xyz:TSLA
+train_frac: 0.6
+grid:
+  os_pct:
+  - 0.05
+  - 0.1
+  - 0.15
+  near_line_atr:
+  - 0.5
+  - 1.0
+  - 1.5
+  stop_buffer_atr:
+  - 0.25
+  - 0.5
+  - 1.0
+  trail_after_r:
+  - 1.0
+  - 2.0
+params:
+  os_pct: 0.15
+  near_line_atr: 1.0
+  stop_buffer_atr: 1.0
+  trail_after_r: 1.0
+enabled_profiles: []
+in_sample:
+  n: 43
+  mean_r: 0.0905
+  t: 0.5192
+  p: 0.3018
+  win_rate: 0.4884
+  sum_r: 3.8921
+out_of_sample:
+  n: 24
+  mean_r: -0.1315
+  t: -0.8767
+  p: 0.8097
+  win_rate: 0.5
+  sum_r: -3.1549
+  bootstrap_p: 0.815
+oos_rank_among_combos: 20
+n_combos: 54
+decisions:
+  conservative:
+    启用: false
+    要求: 样本外≥30笔 且 平均R>0 且 p≤0.05
+  neutral:
+    启用: false
+    要求: 样本外≥30笔 且 平均R>0 且 p≤0.1
+  aggressive:
+    启用: false
+    要求: 样本外≥20笔 且 平均R>0 且 p≤0.1
