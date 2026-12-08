@@ -129,10 +129,15 @@ scripts/  hlq_keys.py（私钥配置） mainnet_test.py（主网测试） treasu
   时平掉 partial_frac（保守 1.5R/50%、中性 2R/33%、激进 3R/25%），剩余仓位止损移到含手续费的保本价，继续由结构/移动止损
   跟随；每仓位只执行一次，分批后任一部分 < $10 则跳过；配对腿与孤儿仓位不参与。回测器尚未模拟分批止盈。
 
+- **主网全链路测试通过**（13:20 SGT，xyz:NVDA 0.09 ≈ $12，1x）：IOC 开仓 @133.29 → 交易所止损单挂单并确认 →
+  移动止损 126.65 → 127.96（先挂新后撤旧）→ 平仓 @133.29 → 无残留仓位/挂单 → 交易所成交同步入账本。
+  本次净盈亏 −$0.0022（手续费）。账户模式 unifiedAccount，HIP-3 保证金自动调用正常。
+
 ### 7. 待办
 
-- [ ] 用户执行 `make key` → `make verify` → `make abstraction` → `make mainnet-test` 完成主网实测
-- [ ] 主网确认：单独 `positionTpsl` 止损单是否被接受；`agentSendAsset` 签名；统一账户权益算法
+- [x] 用户执行 `make key` → `make verify` → `make abstraction` → `make mainnet-test` 完成主网实测
+- [x] 主网确认：单独提交的止损触发单被接受（按普通 reduceOnly 触发单处理）；统一账户下权益读取正常
+- [ ] 主网确认：`agentSendAsset` 签名（`--transfer-test`，统一账户模式下非必需）
 - [ ] `make collect-loop` 常驻采集，数据积累后重新 `make calibrate`
 - [ ] `RiskManager.size_signal` 原生支持 `risk_per_unit_net` 与外部仓位系数（目前由 engine 折算）
 - [ ] `reconcile` 返回结构化事件，账本出场价更准确
