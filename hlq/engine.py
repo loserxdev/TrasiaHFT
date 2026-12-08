@@ -349,8 +349,28 @@ class AccountRunner:
                 if adj.tp != sig.tp:
                     self.log.info("%s 费用调整：%s", tag, fmsg)
                 sig = adj
-                size, lev = self.risk.size_signal(sig, equity, asset, self._effective_risk(sig, sess), leverage or 1,
-                                                  self.executor.positions(), now_ms=ts)
+                positions = self.executor.positions()
+                eff = self._effective_risk(sig, sess)
+                lev_req = leverage or 1
+                dyn_cfg = pcfg.get("dynamic") or {}
+                if dyn_cfg.get("enabled", True) and not (manual and leverage):
+                    import dataclasses
+                    from .sizing import DynamicSizer, drawdown_stats
+                    try:
+                        dd, streak = drawdown_stats(self.ledger.trades(days=30), equity)
+                    except Exception:  # noqa: BLE001
+                        dd, streak = 0.0, 0
+                    dec = DynamicSizer(dyn_cfg).decide(
+                        sig, equity, float(eff.risk_per_trade_pct), int(self.acct.risk.max_positions),
+                        int(self.acct.risk.max_leverage), int(asset.max_leverage or 1), positions, dd, streak)
+                    if not manual:   # 手动单的仓位由用户决定，只采用动态杠杆
+                        eff = dataclasses.replace(eff, risk_per_trade_pct=float(eff.risk_per_trade_pct) * dec.risk_x)
+                    # 策略配置的 leverage 视为上限（未配置则只受档位/品种上限约束）
+                    lev_req = min(dec.leverage, int(leverage)) if (leverage and not manual) else dec.leverage
+                    sig.meta = {**(sig.meta or {}), "risk_x": round(dec.risk_x, 3), "dyn_leverage": lev_req,
+                                "dd_pct": round(dd, 2), "loss_streak": streak}
+                    self.log.info("%s 动态仓位：%s（回撤 %.1f%%，连亏 %d）", tag, dec.describe(), dd, streak)
+                size, lev = self.risk.size_signal(sig, equity, asset, eff, lev_req, positions, now_ms=ts)
             except RiskRejected as e:
                 self.log.info("%s 风控拒绝：%s", tag, e)
                 self.ledger.event("风控拒绝", coin=coin, strategy=sig.strategy, reason=str(e))
@@ -815,7 +835,7 @@ class AccountRunner:
             sig = Signal(coin=coin, side=side, entry=px, sl=float(sl), tp=float(tp) if tp else None,
                          strategy=MANUAL, reason="手动下单",
                          trail_dist=px * float(trail_pct) / 100 if trail_pct else None)
-            lev = int(leverage or self.acct.risk.max_leverage)
+            lev = int(leverage) if leverage else None   # 未指定杠杆 → 动态杠杆
             return self.trade_signal(sig, leverage=lev, manual=True, force=force)
         finally:
             self.acct.risk = orig

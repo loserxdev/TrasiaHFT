@@ -1,4 +1,6 @@
 # 风险档位：保守 / 中性 / 激进
+# dynamic：每笔开仓前按 波动率 / 信号强度 / 账户回撤 / 连亏 / 同向集中度 动态调整风险系数，
+#          杠杆按"本笔名义 ÷ 每仓位保证金"动态计算，再受 max_leverage、品种上限、止损先于强平约束。
 # 三档使用同一套经数据校准的信号参数，只在"资金风险"上不同。
 # 止损宽度不再用拍定的 ATR 倍数，而是取历史信号最大不利波动（MAE）分布的分位数（按品种、周期分别校准）：
 #   stop_mae_pct 越高 → 止损越宽 → 被噪音扫损越少，但单笔亏损距离越大（仓位相应变小，风险预算不变）
@@ -22,6 +24,10 @@ conservative:
     min_edge_x: 4.0        # 止盈空间至少为往返成本的 4 倍
     min_rr_net: 1.5
   session_size_x: {regular: 1.0, pre: 0.5, post: 0.5, overnight: 0.3}
+  dynamic:                 # 动态仓位/杠杆（hlq/sizing.py）
+    max_x: 1.0             # 风险系数上限：保守档只降不升
+    min_x: 0.25
+    vol_target_daily_pct: 2.5
   calibration:
     min_oos_trades: 30     # 样本外至少 30 笔交易
     max_p_value: 0.05      # 相对随机入场的显著性
@@ -44,6 +50,10 @@ neutral:
     min_edge_x: 3.0
     min_rr_net: 1.2
   session_size_x: {regular: 1.0, pre: 0.75, post: 0.75, overnight: 0.5}
+  dynamic:
+    max_x: 1.25
+    min_x: 0.25
+    vol_target_daily_pct: 3.0
   calibration:
     min_oos_trades: 30
     max_p_value: 0.10
@@ -66,6 +76,11 @@ aggressive:
     min_edge_x: 2.5
     min_rr_net: 1.0
   session_size_x: {regular: 1.0, pre: 0.75, post: 0.75, overnight: 0.5}
+  dynamic:
+    max_x: 1.5
+    min_x: 0.3
+    vol_target_daily_pct: 3.5
+    dd_steps: [[8, 0.7], [15, 0.5], [20, 0.25]]
   calibration:
     min_oos_trades: 20
     max_p_value: 0.10

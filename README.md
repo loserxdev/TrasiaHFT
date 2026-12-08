@@ -244,6 +244,13 @@ make calibrate ARGS='--strategy trend_structure --interval 4h'
 
 任何档位都强制：止损必须在强平价之前（否则自动降杠杆）、有仓必有交易所止损单。
 
+### 动态仓位与杠杆（`hlq/sizing.py`，`profiles.yaml → dynamic`）
+每笔开仓前自动计算：
+- **风险系数** = 波动率因子（日 ATR 高于目标则降）× 信号强度（超买超卖越极端越高，反转单 ×0.75）× 回撤节流
+  （回撤 ≥5% ×0.7、≥10% ×0.5…）× 连亏节流 × 同向集中度，限制在档位 `[min_x, max_x]`（保守档只降不升）。
+- **杠杆** = ⌈本笔名义 ÷ 每仓位保证金 × 1.25⌉，再受档位上限、品种上限、止损必须先于强平约束——
+  止损越窄杠杆越高，止损越宽杠杆越低。手动单不填 `LEV=` 时同样使用动态杠杆。
+
 ## 11. 盈亏账本与日志
 
 `state/ledger/<账户>/`：
@@ -502,6 +509,11 @@ re-calibrate periodically rather than tuning until it "passes".
 | Min reward/cost | 4 | 3 | 2.5 |
 
 All profiles share the same signal parameters; every position always has an exchange stop placed before liquidation.
+
+**Dynamic sizing & leverage** (`hlq/sizing.py`, `profiles.yaml → dynamic`): a per-trade risk multiplier = volatility
+target × signal extremeness (reversals ×0.75) × drawdown throttle × losing-streak throttle × same-side concentration,
+bounded by the profile's `[min_x, max_x]`; leverage = ⌈trade notional ÷ margin per slot × 1.25⌉, capped by the profile,
+the asset, and the stop-before-liquidation rule. Manual orders without `LEV=` also use dynamic leverage.
 
 ## 11. PnL ledger
 
