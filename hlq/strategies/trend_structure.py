@@ -93,6 +93,19 @@ class TrendStructure(Strategy):
         return d
 
     def _context(self, candles: list[Candle], now_ms: int) -> dict | None:
+        """日线上下文只依赖"已收盘日线"，同一天内不变 → 按 (品种, 当前UTC日) 缓存，避免每根 K 线重算。
+        注意：止损管理需要的日内数据（当前价、日内波段点）不在缓存内，每根 K 线照常计算。"""
+        cache = self.__dict__.setdefault("_ctx_cache", {})
+        coin = getattr(self, "_cur_coin", "")
+        day = now_ms // DAY_MS
+        ent = cache.get(coin)
+        if ent is not None and ent[0] == day:
+            return ent[1]
+        ctx = self._context_uncached(candles, now_ms)
+        cache[coin] = (day, ctx)
+        return ctx
+
+    def _context_uncached(self, candles: list[Candle], now_ms: int) -> dict | None:
         daily = self._daily(candles, now_ms)
         if len(daily) < self.min_days:
             return None
@@ -129,6 +142,7 @@ class TrendStructure(Strategy):
                now_ms: int) -> Signal | ExitSignal | StopUpdate | None:
         if len(candles) < 3:
             return None
+        self._cur_coin = coin
         ctx = self._context(candles, now_ms)
         if ctx is None:
             return None
