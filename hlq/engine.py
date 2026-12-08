@@ -525,6 +525,9 @@ class AccountRunner:
             if mp is not None:
                 self.ledger.on_price(coin, px)
                 self._trail(mp, px)
+                mp = self.state.get_position(coin)
+                if mp is not None:
+                    self._partial_take_profit(mp, px)
 
     def _on_paper_event(self, ev: dict, px: float) -> None:
         coin = ev.get("coin")
@@ -545,6 +548,53 @@ class AccountRunner:
             self.state.remove_position(coin)
         self.log.info("%s 模拟盘触发%s：%s @ %s", coin, cn, size, exit_px)
         self._on_leg_closed(mp)
+
+    def _partial_take_profit(self, mp: ManagedPosition, px: float) -> None:
+        """分批止盈：浮盈达到 partial_r × 初始风险（+往返成本）时平掉 partial_frac，剩余仓位止损移到真正保本价，
+        继续由结构/移动止损跟随（让利润奔跑）。每个仓位只执行一次；配对腿与孤儿仓位不参与。"""
+        cfg = ((getattr(self.acct, "profile_cfg", None) or {}).get("take_profit") or {})
+        if not cfg.get("enabled", True) or mp.pair_id or px <= 0:
+            return
+        meta = mp.meta if isinstance(mp.meta, dict) else {}
+        if meta.get("partial_done") or meta.get("orphan") or not mp.initial_risk or mp.initial_risk <= 0:
+            return
+        r_mult = float(cfg.get("partial_r", 2.0))
+        frac = float(cfg.get("partial_frac", 0.33))
+        cost = float(meta.get("cost_per_unit") or 0.0)
+        sign = 1 if mp.is_long else -1
+        target = mp.entry_px + sign * (r_mult * mp.initial_risk + cost)
+        if (mp.is_long and px < target) or ((not mp.is_long) and px > target):
+            return
+        try:
+            szd = self.engine.market.asset(mp.coin).sz_decimals
+        except KeyError:
+            return
+        part = round_sz(mp.size * frac, szd)
+        rest = mp.size - part
+        min_ntl = float(cfg.get("min_notional_usd", 10.0))
+        if part * px < min_ntl or rest * px < min_ntl:
+            meta["partial_done"] = "skipped"
+            mp.meta = meta
+            self.state.save()
+            self.log.info("%s 到达分批止盈 %.1fR，但分批后金额 < $%.0f，跳过分批（继续由移动止损管理）",
+                          mp.coin, r_mult, min_ntl)
+            return
+        meta["partial_done"] = True          # 先标记，防止并发 tick 重复执行
+        mp.meta = meta
+        self.state.save()
+        res = self.close_managed(mp.coin, f"分批止盈 {r_mult:g}R（{frac:.0%}）", size=part)
+        if not res.get("ok"):
+            meta["partial_done"] = False
+            mp.meta = meta
+            self.state.save()
+            self.log.warning("%s 分批止盈失败：%s（下次 tick 重试）", mp.coin, res.get("消息"))
+            return
+        self.ledger.event("分批止盈", coin=mp.coin, r=r_mult, frac=frac, size=part, px=px)
+        if cfg.get("breakeven_after", True):
+            cur = self.state.get_position(mp.coin)
+            if cur is not None:
+                be = cur.entry_px + sign * cost
+                self.apply_stop_update(cur, be, "分批止盈后止损移至保本（含手续费）")
 
     def _trail(self, mp: ManagedPosition, px: float) -> None:
         """浮盈达 1R 后启用移动止损：只朝有利方向移动，变化 >0.1% 且节流后才改单。"""

@@ -28,6 +28,10 @@ conservative:
     max_x: 1.0             # 风险系数上限：保守档只降不升
     min_x: 0.25
     vol_target_daily_pct: 2.5
+  take_profit:             # 分批止盈：到达目标先落袋一部分，剩余止损移到保本继续跟随
+    partial_r: 1.5         # 浮盈达到 1.5R（扣费后）
+    partial_frac: 0.5      # 平掉 50%
+    breakeven_after: true
   calibration:
     min_oos_trades: 30     # 样本外至少 30 笔交易
     max_p_value: 0.05      # 相对随机入场的显著性
@@ -54,6 +58,10 @@ neutral:
     max_x: 1.25
     min_x: 0.25
     vol_target_daily_pct: 3.0
+  take_profit:
+    partial_r: 2.0
+    partial_frac: 0.33
+    breakeven_after: true
   calibration:
     min_oos_trades: 30
     max_p_value: 0.10
@@ -81,6 +89,10 @@ aggressive:
     min_x: 0.3
     vol_target_daily_pct: 3.5
     dd_steps: [[8, 0.7], [15, 0.5], [20, 0.25]]
+  take_profit:
+    partial_r: 3.0
+    partial_frac: 0.25
+    breakeven_after: true
   calibration:
     min_oos_trades: 20
     max_p_value: 0.10

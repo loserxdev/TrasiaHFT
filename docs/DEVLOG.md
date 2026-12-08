@@ -125,6 +125,10 @@ scripts/  hlq_keys.py（私钥配置） mainnet_test.py（主网测试） treasu
   不重试（避免重复止损单）。另：单独提交的 positionTpsl 止损单在交易所显示 `isPositionTpsl=false`，按普通 reduceOnly
   触发单处理，仓位平掉后会被交易所自动撤销（`reduceOnlyCanceled`）。新增 3 个回归测试。
 
+- **分批止盈**（engine `_partial_take_profit`，`profiles.yaml → take_profit`）：浮盈达到 partial_r × 初始风险（含往返成本）
+  时平掉 partial_frac（保守 1.5R/50%、中性 2R/33%、激进 3R/25%），剩余仓位止损移到含手续费的保本价，继续由结构/移动止损
+  跟随；每仓位只执行一次，分批后任一部分 < $10 则跳过；配对腿与孤儿仓位不参与。回测器尚未模拟分批止盈。
+
 ### 7. 待办
 
 - [ ] 用户执行 `make key` → `make verify` → `make abstraction` → `make mainnet-test` 完成主网实测
@@ -134,3 +138,4 @@ scripts/  hlq_keys.py（私钥配置） mainnet_test.py（主网测试） treasu
 - [ ] `reconcile` 返回结构化事件，账本出场价更准确
 - [ ] 资金费率 / 溢价（mark vs oracle）作为拥挤度过滤因子（`fundingHistory` 仅约 20 天历史）
 - [ ] 补充许可证（LICENSE）
+- [ ] 回测器支持分批止盈，使回测与实盘出场规则一致

@@ -183,6 +183,45 @@ class TestStopUpdateAndLedger(_Base):
         self.assertEqual(trades[0]["coin"], "xyz:TEST")
 
 
+class TestPartialTakeProfit(_Base):
+    def test_partial_tp_once_then_breakeven(self):
+        self.eng.apply_config()
+        r = self.eng.runners["a2"]
+        r.acct.profile_cfg = {"take_profit": {"partial_r": 2.0, "partial_frac": 0.5, "breakeven_after": True}}
+        res = r.manual_open("xyz:TEST", "long", size_usd=2000, sl=98.0, leverage=2, force=True)
+        self.assertTrue(res["ok"], res)
+        mp = r.state.positions["xyz:TEST"]
+        size0, entry = mp.size, mp.entry_px
+        target = entry + 2.0 * mp.initial_risk
+        r.on_tick("xyz:TEST", target - 0.05, int(time.time() * 1000))     # 未到 2R
+        self.assertAlmostEqual(r.state.positions["xyz:TEST"].size, size0)
+        self.eng.market.on_mids({"xyz:TEST": str(target + 0.05)})
+        r.on_tick("xyz:TEST", target + 0.05, int(time.time() * 1000))     # 到达 2R → 平一半
+        mp = r.state.positions["xyz:TEST"]
+        self.assertAlmostEqual(mp.size, size0 - round(size0 * 0.5, 2), places=6)
+        self.assertAlmostEqual(mp.sl, entry, places=6)                    # 止损移到保本
+        self.assertTrue(mp.meta.get("partial_done"))
+        size1 = mp.size
+        r.on_tick("xyz:TEST", target + 1.0, int(time.time() * 1000))     # 不重复执行
+        self.assertAlmostEqual(r.state.positions["xyz:TEST"].size, size1)
+        reasons = [ev for ev in (r.ledger.dir / "events.jsonl").read_text().splitlines() if "分批止盈" in ev]
+        self.assertTrue(reasons, "账本应记录分批止盈事件")
+
+    def test_partial_tp_skipped_when_too_small(self):
+        self.eng.apply_config()
+        r = self.eng.runners["a2"]
+        r.acct.profile_cfg = {"take_profit": {"partial_r": 1.0, "partial_frac": 0.33}}
+        res = r.manual_open("xyz:TEST", "long", size_usd=25, sl=98.0, leverage=2, force=True)
+        self.assertTrue(res["ok"], res)
+        mp = r.state.positions["xyz:TEST"]
+        size0 = mp.size
+        px = mp.entry_px + 1.2 * mp.initial_risk
+        self.eng.market.on_mids({"xyz:TEST": str(px)})
+        r.on_tick("xyz:TEST", px, int(time.time() * 1000))
+        self.assertAlmostEqual(r.state.positions["xyz:TEST"].size, size0)   # 分批后 < $10 → 跳过
+        self.assertEqual(r.state.positions["xyz:TEST"].meta.get("partial_done"), "skipped")
+
+
 class TestControlAPI(_Base):
     def setUp(self):
         super().setUp()
