@@ -264,7 +264,8 @@ class ConfigStore:
                 kept = []
                 for sn in strats:
                     cal = self.calibrated.get(sn)
-                    gate = self.settings.get("calibration_gate", "live_only")   # live_only | all | off
+                    # 账户级 calibration_gate 优先于全局设置（live_only | all | off）
+                    gate = merged.get("calibration_gate") or self.settings.get("calibration_gate", "live_only")
                     gated = gate == "all" or (gate == "live_only" and not merged.get("dry_run", True))
                     # 实盘：必须"有校准结果且该档位通过"才自动运行；未校准 = 未验证，同样不运行
                     if gated and (cal is None or

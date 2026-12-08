@@ -116,6 +116,9 @@ scripts/  hlq_keys.py（私钥配置） mainnet_test.py（主网测试） treasu
   动态计算，再受档位上限、品种上限、止损先于强平约束。手动单未指定杠杆时也用动态杠杆（原来默认用到账户上限）。
   测试 85 个全部通过。
 
+- 账户级 `calibration_gate` 覆盖全局设置。按用户决定，`live-main`（实盘·中性）设为 `calibration_gate: off`，
+  自动运行 `trend_structure`（未通过样本外检验，用户知情后选择正常档位全自动）。其他实盘账户仍受门槛保护。
+
 ### 7. 待办
 
 - [ ] 用户执行 `make key` → `make verify` → `make abstraction` → `make mainnet-test` 完成主网实测
