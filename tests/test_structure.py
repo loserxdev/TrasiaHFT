@@ -66,7 +66,8 @@ class TestStructure(unittest.TestCase):
 
 
 class TestTrendStructure(unittest.TestCase):
-    CFG = {"type": "trend_structure", "interval": "4h", "params": {"min_daily_bars": 60, "long_cycle_days": 120}}
+    CFG = {"type": "trend_structure", "interval": "4h",
+           "params": {"min_daily_bars": 60, "long_cycle_days": 120, "trend_only": False}}
 
     def _signals(self, cs, s):
         out = {}
@@ -97,6 +98,34 @@ class TestTrendStructure(unittest.TestCase):
         # 篡改未来数据不影响过去信号
         tampered = cs[:cut] + [Candle(c.t, c.o * 3, c.h * 3, c.l * 3, c.c * 3, c.v) for c in cs[cut:]]
         self.assertEqual({i: v for i, v in self._signals(tampered, s).items() if i < cut}, part)
+
+    def test_trend_only_signals_follow_daily_regime(self):
+        cs = synth(1600)
+        loose = self._signals(cs, TrendStructure("ts", self.CFG))
+        cfg = {**self.CFG, "params": {**self.CFG["params"], "trend_only": True}}
+        s = TrendStructure("ts", cfg)
+        strict_meta = []
+        lb = s.lookback_bars()
+        for i in range(s.warmup_bars(), len(cs)):
+            r = s.on_bar("X", cs[max(0, i + 1 - lb): i + 1], None, cs[i].t + s.bar_ms)
+            if isinstance(r, Signal):
+                strict_meta.append((r.side, r.meta["regime"]))
+        self.assertLessEqual(len(strict_meta), len(loose))
+        for side, rg in strict_meta:
+            self.assertEqual(rg, 1 if side == "long" else -1)
+
+    def test_breakeven_stop_update(self):
+        from hlq.types import ManagedPosition
+        cs = synth(1600, seed=3)
+        cfg = {**self.CFG, "params": {**self.CFG["params"], "breakeven_r": 0.5, "trail_after_r": 10.0}}
+        s = TrendStructure("ts", cfg)
+        px = cs[-1].c
+        entry = px / 1.06                      # 浮盈 6%
+        pos = ManagedPosition("X", "long", 1, entry, entry * 0.9, None, "ts", cs[-50].t,
+                              initial_risk=entry * 0.1, meta={"setup": "reversal"})   # 1R = 10%，0.6R 浮盈
+        r = s.on_bar("X", cs[-s.lookback_bars():], pos, cs[-1].t + s.bar_ms)
+        self.assertIsInstance(r, StopUpdate)
+        self.assertAlmostEqual(r.new_sl, entry * 1.001, places=6)
 
     def test_stop_update_only_favorable(self):
         from hlq.types import ManagedPosition

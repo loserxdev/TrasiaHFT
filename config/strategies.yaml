@@ -99,5 +99,7 @@ trend_structure:
     extreme_zone: 0.15      # 长周期区间底部/顶部 15%
     trail_after_r: 1.0      # 浮盈 ≥1R 后启动结构移动止损
     tp_r: null              # null = 不设固定止盈，让利润奔跑
+    trend_only: true        # 只做与日线多空同向的信号（符合"做趋势线行情"；32 只美股回测与含逆势版无显著差异）
+    breakeven_r: null       # 提前保本默认关闭（回测：胜率↑但期望↓，会截断趋势单）
   sides: both
   leverage: 5

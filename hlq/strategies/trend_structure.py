@@ -63,6 +63,11 @@ class TrendStructure(Strategy):
         self.trail_after_r = float(p.get("trail_after_r", 1.0))
         self.tp_r = p.get("tp_r")               # None = 让利润奔跑
         self.setups = set(p.get("setups", ["pullback", "reversal"]))
+        # 只做顺势：信号方向必须与日线多空一致（2026-12-08 诊断：逆势/震荡中的反转单 60 笔 −6.7R，顺势 15 笔 +3.2R）
+        self.trend_only = bool(p.get("trend_only", True))
+        # 提前保本：浮盈 ≥ breakeven_r × 初始风险 → 止损移到保本价（诊断：9/32 止损单曾浮盈 >6% 后回落吃满 −1R）
+        self.breakeven_r = p.get("breakeven_r")   # 默认关闭：回测显示提前保本提高胜率但降低期望（截断了趋势单）
+        self.breakeven_buffer_pct = float(p.get("breakeven_buffer_pct", 0.1))   # 保本价外加 0.1% 覆盖手续费
         self.max_hold_ms = int(p["max_hold_days"] * DAY_MS) if p.get("max_hold_days") else None
 
     # ---------- 窗口 ----------
@@ -161,9 +166,10 @@ class TrendStructure(Strategy):
                         return self._signal(coin, "short", px, sl, "顺势反弹做空", ctx, pct, "pullback")
 
         # ---- B. 长周期极值反转 ----
-        if "reversal" in self.setups:
+        if "reversal" in self.setups and (not self.trend_only or ctx["regime"] != 0):
             piv = ctx["piv"]
-            if self.allowed("long") and ctx["pos"] <= self.extreme_zone and ctx["d_os_recent"] and bull_trigger:
+            if self.allowed("long") and ctx["pos"] <= self.extreme_zone and ctx["d_os_recent"] and bull_trigger \
+                    and (not self.trend_only or ctx["regime"] == 1):
                 lows = [p for p in piv if p.kind == "L"]
                 higher_low = len(lows) >= 1 and lows[-1].px > ctx["lo"] * 1.0001
                 broke_dn = ctx["dn_now"] is not None and ctx["last_close"] > ctx["dn_now"]
@@ -171,7 +177,8 @@ class TrendStructure(Strategy):
                     sl = ctx["lo"] - self.buf_atr * datr
                     if 0 < sl < px:
                         return self._signal(coin, "long", px, sl, "长周期低点反转做多", ctx, pct, "reversal")
-            if self.allowed("short") and ctx["pos"] >= 1 - self.extreme_zone and ctx["d_ob_recent"] and bear_trigger:
+            if self.allowed("short") and ctx["pos"] >= 1 - self.extreme_zone and ctx["d_ob_recent"] and bear_trigger \
+                    and (not self.trend_only or ctx["regime"] == -1):
                 highs = [p for p in piv if p.kind == "H"]
                 lower_high = len(highs) >= 1 and highs[-1].px < ctx["hi"] * 0.9999
                 broke_up = ctx["up_now"] is not None and ctx["last_close"] < ctx["up_now"]
@@ -214,6 +221,15 @@ class TrendStructure(Strategy):
         init_r = pos.initial_risk or abs(pos.entry_px - pos.sl)
         px = candles[-1].c
         gain = (px - pos.entry_px) if lg else (pos.entry_px - px)
+        # 本根 K 线内的最大有利价（用最高/最低价判断是否到过保本触发线）
+        best = candles[-1].h if lg else candles[-1].l
+        best_gain = max(gain, (best - pos.entry_px) if lg else (pos.entry_px - best))
+        if init_r > 0 and self.breakeven_r is not None and best_gain >= float(self.breakeven_r) * init_r:
+            be = pos.entry_px * (1 + self.breakeven_buffer_pct / 100) if lg else \
+                pos.entry_px * (1 - self.breakeven_buffer_pct / 100)
+            if (lg and pos.sl < be < px) or ((not lg) and pos.sl > be > px):
+                if gain < self.trail_after_r * init_r:
+                    return StopUpdate(coin, self.name, be, f"浮盈达 {float(self.breakeven_r):g}R，止损移至保本")
         if init_r <= 0 or gain < self.trail_after_r * init_r:
             return None
         piv = find_pivots(candles[-max(200, self.intra_k * 20):], self.intra_k)
