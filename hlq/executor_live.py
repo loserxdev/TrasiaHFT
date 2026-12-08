@@ -452,6 +452,26 @@ class LiveExecutor(BaseExecutor):
             pass
         return None
 
+    trigger_confirm_s = 6.0
+
+    def _confirm_trigger_oid(self, coin: str, cloid) -> int | None:
+        """轮询确认触发单订单号：先按 cloid 查 orderStatus，再在挂单列表中按 cloid 匹配。"""
+        raw = cloid.to_raw() if hasattr(cloid, "to_raw") else str(cloid)
+        deadline = self._now_ms() + self.trigger_confirm_s * 1000
+        while True:
+            oid = self._oid_by_cloid(cloid)
+            if oid:
+                return oid
+            try:
+                for o in self.open_orders():
+                    if o.get("coin") == coin and str(o.get("cloid") or "").lower() == raw.lower():
+                        return o.get("oid")
+            except Exception:  # noqa: BLE001
+                pass
+            if self._now_ms() >= deadline:
+                return None
+            self._sleep(0.5)
+
     @staticmethod
     def _fill_of(st) -> tuple[float, float, int | None]:
         if isinstance(st, dict) and "filled" in st:
@@ -529,8 +549,13 @@ class LiveExecutor(BaseExecutor):
                     return st["filled"].get("oid"), None   # 立即触发并成交（仓位已被平）
                 elif isinstance(st, dict) and "error" in st:
                     err = translate_error(st["error"])
-                elif isinstance(st, str):                   # 如 "waitingForTrigger"
-                    return self._oid_by_cloid(req["cloid"]), None
+                elif isinstance(st, str):                   # 如 "waitingForTrigger"：交易所已接受
+                    # 主网实测：刚提交的触发单约 1 秒后才能被 orderStatus 查到，必须轮询，不能只查一次
+                    oid = self._confirm_trigger_oid(coin, req["cloid"])
+                    if oid:
+                        return oid, None
+                    # 已被交易所接受 → 不能重试（否则重复挂单）；交由调用方处理（开仓场景会平仓，触发单随仓位撤销）
+                    return None, f"触发单已提交（{st}）但 {self.trigger_confirm_s:.0f} 秒内无法确认订单号"
                 else:
                     err = f"未知响应 {st!r}"
             log.warning("账户 %s: %s %s 挂单失败（第 %d/%d 次）：%s", self.name, coin,

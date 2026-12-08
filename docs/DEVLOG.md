@@ -119,6 +119,12 @@ scripts/  hlq_keys.py（私钥配置） mainnet_test.py（主网测试） treasu
 - 账户级 `calibration_gate` 覆盖全局设置。按用户决定，`live-main`（实盘·中性）设为 `calibration_gate: off`，
   自动运行 `trend_structure`（未通过样本外检验，用户知情后选择正常档位全自动）。其他实盘账户仍受门槛保护。
 
+- **主网测试发现并修复**（13:10 SGT，xyz:NVDA 0.09）：止损单实际已被交易所接受（返回 `waitingForTrigger`，
+  oid 628885093148），但刚提交时 `orderStatus` 约 1 秒后才能查到，程序只查一次 → 误判"止损挂单失败"并市价平仓
+  （安全机制正确生效，无裸仓，损失≈手续费）。修复：轮询确认最多 6 秒 + 挂单列表按 cloid 匹配；已被接受但无法确认时
+  不重试（避免重复止损单）。另：单独提交的 positionTpsl 止损单在交易所显示 `isPositionTpsl=false`，按普通 reduceOnly
+  触发单处理，仓位平掉后会被交易所自动撤销（`reduceOnlyCanceled`）。新增 3 个回归测试。
+
 ### 7. 待办
 
 - [ ] 用户执行 `make key` → `make verify` → `make abstraction` → `make mainnet-test` 完成主网实测

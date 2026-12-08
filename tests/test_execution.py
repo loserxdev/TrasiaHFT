@@ -382,6 +382,46 @@ class TestLive(unittest.TestCase):
         self.assertTrue(all(t is None or t > 0 for t in fx.expires))
         self.assertTrue(any(t for t in fx.expires))   # 设置了 expiresAfter
 
+    def test_waiting_for_trigger_delayed_index(self):
+        """主网实测回归：止损单返回 "waitingForTrigger"，orderStatus 约 1 秒后才能查到 → 应轮询确认，不误判失败、不重复挂单。"""
+        ex, fx = self.mk([filled(10), ok_status("waitingForTrigger"), ok_status("waitingForTrigger")])
+        calls = {"n": 0}
+
+        def delayed(user, cloid):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                return {"status": "unknownOid"}
+            return {"status": "order", "order": {"order": {"oid": 777}}}
+        fx.info.query_order_by_cloid = delayed
+        r = ex.open_position("xyz:NVDA", True, 10, sl=95, tp=110, leverage=3)
+        self.assertTrue(r.ok, r.error)
+        self.assertEqual(r.sl_oid, 777)
+        sl_reqs = [q for q, _g in fx.sent if q[0].get("order_type", {}).get("trigger", {}).get("tpsl") == "sl"]
+        self.assertEqual(len(sl_reqs), 1)            # 没有重复挂止损
+
+    def test_waiting_for_trigger_found_in_open_orders(self):
+        ex, fx = self.mk([filled(10), ok_status("waitingForTrigger")])
+
+        def place_hook(reqs):
+            fx.info.orders.append({"coin": "xyz:NVDA", "oid": 888, "isTrigger": True, "orderType": "Stop Market",
+                                   "triggerPx": "95", "sz": "10", "side": "A", "reduceOnly": True,
+                                   "cloid": reqs[0]["cloid"].to_raw()})
+            return ok_status("waitingForTrigger")
+        fx.script = [place_hook]
+        fx.info.query_order_by_cloid = lambda u, c: {"status": "unknownOid"}
+        fx.info.positions["xyz:NVDA"] = 10
+        # 先单独测试 _place_trigger（入场已完成）
+        oid, e = ex._place_trigger("xyz:NVDA", True, 10, 95, "sl", 2)
+        self.assertEqual((oid, e), (888, None))
+
+    def test_waiting_for_trigger_unconfirmed_no_retry(self):
+        ex, fx = self.mk([ok_status("waitingForTrigger")])
+        ex.trigger_confirm_s = 0.05
+        oid, e = ex._place_trigger("xyz:NVDA", True, 10, 95, "sl", 2)
+        self.assertIsNone(oid)
+        self.assertIn("无法确认订单号", e)
+        self.assertEqual(len(fx.sent), 1)            # 已被接受的单不重试
+
     def test_partial_fill_uses_actual_size(self):
         ex, fx = self.mk([filled(4), resting(11)])
         r = ex.open_position("xyz:NVDA", True, 10, sl=95, tp=None, leverage=3)
