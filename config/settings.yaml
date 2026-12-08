@@ -84,5 +84,5 @@ feed:
 control_api:
   enabled: true
   host: 127.0.0.1
-  port: 8787
+  port: 18787                # 避开常用端口（8787 在部署服务器上已被占用）
   token_env: HLQ_API_TOKEN

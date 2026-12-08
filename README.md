@@ -293,10 +293,10 @@ make mainnet-test ACCOUNT=live-main # 4. 约 $12、1x 杠杆，输入 YES 确认
 
 ## 13. 控制 API
 
-默认 `127.0.0.1:8787`，`HLQ_API_TOKEN` 未设置或过弱则不启动。
+默认 `127.0.0.1:18787`，`HLQ_API_TOKEN` 未设置或过弱则不启动。
 
 ```bash
-T="Authorization: Bearer $HLQ_API_TOKEN"; U=http://127.0.0.1:8787
+T="Authorization: Bearer $HLQ_API_TOKEN"; U=http://127.0.0.1:18787
 curl -H "$T" $U/status
 curl -H "$T" $U/universe ; curl -H "$T" -X POST $U/universe/evaluate
 curl -H "$T" $U/accounts                                  # 永不返回私钥
@@ -350,6 +350,16 @@ Restart=always
 RestartSec=10
 KillSignal=SIGTERM
 ```
+
+### 生产部署（Linux 服务器 + systemd）
+```bash
+git clone https://github.com/loserxdev/TrasiaHFT.git ~/TrasiaHFT && cd ~/TrasiaHFT
+sudo apt-get install -y python3.12-venv && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# 从本机安全拷贝（仓库中没有这些文件）：私钥 → ~/.hlq/keys/（700/600）、config/accounts.yaml（改 secret_file 路径）、.env、state/
+sudo systemctl enable --now trasia.service        # 单元文件见上方 systemd 示例
+journalctl -u trasia -f   或   tail -f logs/hlq.log
+```
+⚠️ 同一实盘账户只能在一台机器上运行引擎，迁移前务必先停掉旧机器上的引擎。
 
 ## 15. 项目结构
 
@@ -544,7 +554,7 @@ Any failure triggers an emergency market close + cancel. Hard cap $50 notional.
 
 ## 13. Control API
 
-`127.0.0.1:8787`, Bearer token from `HLQ_API_TOKEN` (refuses to start if missing/weak). Endpoints: `GET /status`,
+`127.0.0.1:18787`, Bearer token from `HLQ_API_TOKEN` (refuses to start if missing/weak). Endpoints: `GET /status`,
 `GET /universe`, `POST /universe/evaluate`, `GET|POST /accounts`, `DELETE /accounts/<name>`,
 `POST /accounts/<name>/{enable|disable|pause|resume|close_all}`, `GET /strategies`, `POST|DELETE /strategies/<name>`,
 `PATCH /settings`, `GET /positions`, `POST /trade`, `POST /close`, `POST /kill`, `POST /unkill`, `POST /reload`.

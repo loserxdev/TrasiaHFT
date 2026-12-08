@@ -142,7 +142,7 @@ class ControlAPI:
         if not token or token in ("change-me",) or len(token) < 8:
             log.warning("控制 API 未启动：环境变量 %s 未设置或过弱（至少 8 位且不能是 change-me）", env)
             return None
-        return cls(engine, c.get("host", "127.0.0.1"), int(c.get("port", 8787)), token)
+        return cls(engine, c.get("host", "127.0.0.1"), int(c.get("port", 18787)), token)
 
     def start(self) -> None:
         handler = type("Handler", (_Handler,), {"api": self})

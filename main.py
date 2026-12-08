@@ -100,7 +100,7 @@ def _api_call(cfg: ConfigStore, method: str, path: str, body: dict | None = None
     token = os.environ.get(c.get("token_env", "HLQ_API_TOKEN"), "")
     if not c.get("enabled", True) or not token:
         return None
-    url = f"http://{c.get('host', '127.0.0.1')}:{c.get('port', 8787)}{path}"
+    url = f"http://{c.get('host', '127.0.0.1')}:{c.get('port', 18787)}{path}"
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
