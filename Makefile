@@ -4,7 +4,7 @@ ACCOUNT ?=
 ARGS    ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup key keys verify key-remove balances fund mainnet-test abstraction universe collect collect-loop backtest \
+.PHONY: open close help setup key keys verify key-remove balances fund mainnet-test abstraction universe collect collect-loop backtest \
         calibrate run status positions pnl pnl-sync kill unkill close-all test clean-state
 
 help: ## 显示帮助
@@ -73,6 +73,15 @@ pnl: ## 历史盈亏报告 例: make pnl ACCOUNT=paper-neutral ARGS='--days 30'
 
 pnl-sync: ## 从交易所同步实盘成交/资金费到账本
 	@$(PY) main.py pnl --sync $(if $(ACCOUNT),--account $(ACCOUNT)) $(ARGS)
+
+open: ## 手动开仓 例: make open ACCOUNT=live-main COIN=xyz:NVDA SIDE=long USD=50 SL=5 TP=10 LEV=2
+	@test -n "$(ACCOUNT)" -a -n "$(COIN)" -a -n "$(SIDE)" || (echo "需要 ACCOUNT= COIN= SIDE=long|short，以及 USD= 或 RISK=（可选 SL= TP= LEV= TRAIL=）"; exit 1)
+	@$(PY) main.py trade --account $(ACCOUNT) --coin $(COIN) --side $(SIDE) \
+		$(if $(USD),--usd $(USD)) $(if $(RISK),--risk-pct $(RISK)) $(if $(SL),--sl-pct $(SL)) \
+		$(if $(TP),--tp-pct $(TP)) $(if $(LEV),--leverage $(LEV)) $(if $(TRAIL),--trail-pct $(TRAIL)) $(ARGS)
+
+close: ## 手动平仓 例: make close ACCOUNT=live-main COIN=xyz:NVDA
+	@$(PY) main.py close --account $(ACCOUNT) $(if $(COIN),--coin $(COIN),--all)
 
 kill: ## 紧急停止：所有账户停止开新仓
 	@$(PY) main.py kill
