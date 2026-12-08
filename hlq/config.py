@@ -266,9 +266,10 @@ class ConfigStore:
                     cal = self.calibrated.get(sn)
                     gate = self.settings.get("calibration_gate", "live_only")   # live_only | all | off
                     gated = gate == "all" or (gate == "live_only" and not merged.get("dry_run", True))
-                    if gated and cal is not None and \
-                            (a.get("profile") or "neutral") not in (cal.get("enabled_profiles") or []):
-                        continue   # 实盘：未通过该档位显著性检验的策略不运行
+                    # 实盘：必须"有校准结果且该档位通过"才自动运行；未校准 = 未验证，同样不运行
+                    if gated and (cal is None or
+                                  (a.get("profile") or "neutral") not in (cal.get("enabled_profiles") or [])):
+                        continue
                     kept.append(sn)
                 merged["strategies"] = kept
                 out.append(

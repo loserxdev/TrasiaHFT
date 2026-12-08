@@ -107,6 +107,10 @@ scripts/  hlq_keys.py（私钥配置） mainnet_test.py（主网测试） treasu
 - 隐私修复：`config/accounts.yaml` 含用户真实钱包地址，改为本地文件（.gitignore），仓库改放模板
   `config/accounts.example.yaml`，`make setup` 自动复制。
 
+- 新增 `make open` / `make close` 手动开平仓快捷命令。
+- **安全修复**：校准门槛原先只拦"校准未通过"的策略，未校准的策略在实盘会放行（live-main 配置了 trend_ema 将被自动运行）。
+  改为实盘必须"有校准结果且该档位通过"才自动运行；手动开仓不受影响。
+
 ### 7. 待办
 
 - [ ] 用户执行 `make key` → `make verify` → `make abstraction` → `make mainnet-test` 完成主网实测
